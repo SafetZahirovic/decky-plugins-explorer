@@ -16,7 +16,7 @@ def get_token():
     return subprocess.run(["gh", "auth", "token"], capture_output=True, text=True, check=True).stdout.strip()
 
 
-TOKEN = get_token()
+TOKEN = None
 API = "https://api.github.com"
 
 
@@ -42,7 +42,12 @@ def fetch_all_releases(full):
     page = 1
     while True:
         status, batch = api_get(f"/repos/{full}/releases?per_page=100&page={page}")
-        if status != 200 or not batch:
+        if status in (404, 451) and page == 1:
+            return []  # removed, private or unavailable since discovery
+        if status != 200:
+            # A partial run must not replace yesterday's complete catalog.
+            raise RuntimeError(f"Could not read releases for {full} (HTTP {status})")
+        if not batch:
             break
         releases.extend(batch)
         if len(batch) < 100:
@@ -51,27 +56,35 @@ def fetch_all_releases(full):
     return releases
 
 
-def process(entry):
-    full = entry["repo"]
-    releases = fetch_all_releases(full)
+def summarize(releases):
+    """Keep the newest publication for sorting, even when it is a preview."""
     total_downloads = 0
-    latest_at = None
-    latest_tag = None
+    latest = stable = None
     for r in releases:
         if r.get("draft"):
             continue
         for a in r.get("assets", []):
             total_downloads += a.get("download_count", 0)
         published = r.get("published_at")
-        if published and (latest_at is None or published > latest_at):
-            latest_at = published
-            latest_tag = r.get("tag_name")
-    entry["downloads"] = total_downloads
-    entry["latest_release"] = {"tag": latest_tag, "published_at": latest_at} if latest_at else None
+        if not published or not r.get("tag_name"):
+            continue
+        info = {"tag": r["tag_name"], "published_at": published,
+                "prerelease": bool(r.get("prerelease"))}
+        if not latest or published > latest["published_at"]:
+            latest = info
+        if not info["prerelease"] and (not stable or published > stable["published_at"]):
+            stable = info
+    return {"downloads": total_downloads, "latest_release": latest, "stable_release": stable}
+
+
+def process(entry):
+    entry.update(summarize(fetch_all_releases(entry["repo"])))
     return entry
 
 
 def main():
+    global TOKEN
+    TOKEN = get_token()
     path = sys.argv[1]
     with open(path) as f:
         data = json.load(f)
