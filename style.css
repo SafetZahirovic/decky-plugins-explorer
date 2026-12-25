@@ -281,7 +281,11 @@ body {
   font-size: 0.76rem;
   color: var(--text-dim);
   margin-top: -4px;
+  overflow-wrap: anywhere;
 }
+
+.release-line a { color: var(--accent); }
+.release-line + .release-line { margin-top: 0; }
 
 .author {
   font-size: 0.82rem;

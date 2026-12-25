@@ -13,8 +13,9 @@ Live site: served via GitHub Pages from the repository root.
 - Lets you preview each repo's rendered README in a modal, without leaving the page.
 - Detects an install script (any `*install*.sh` file, excluding uninstallers) in the
   repo and shows the one-line `curl | bash` command to run it on Linux.
-- Shows total release-asset downloads and the latest release date/tag, where the
-  repo publishes GitHub Releases.
+- Shows total release-asset downloads and links to the latest stable GitHub
+  release. A newer prerelease is linked separately as a preview. Sorting by
+  release date still uses the newest publication, including previews.
 - Client-side search, a multi-select tag picker (searchable, selections shown as
   removable pills; matches any selected tag), and sort by stars / downloads /
   release date / name. No backend.

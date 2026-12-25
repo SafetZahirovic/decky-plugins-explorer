@@ -54,6 +54,22 @@
     return d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
   }
 
+  function releaseLinks(entry) {
+    const latest = entry.latest_release;
+    if (!latest) return "";
+    // Older snapshots did not distinguish release channels.
+    if (typeof latest.prerelease !== "boolean") {
+      return `<div class="release-line">Latest release ${escapeHtml(latest.tag || "")} &middot; ${formatDate(latest.published_at)}</div>`;
+    }
+    const link = (release, label) => {
+      const href = "https://github.com/" + entry.repo.split("/").map(encodeURIComponent).join("/")
+        + "/releases/tag/" + encodeURIComponent(release.tag);
+      return `<div class="release-line"><a href="${escapeHtml(href)}" target="_blank" rel="noopener">${label} ${escapeHtml(release.tag)}</a> &middot; ${formatDate(release.published_at)}</div>`;
+    };
+    const stable = entry.stable_release;
+    return (stable ? link(stable, "Stable") : "") + (latest.prerelease ? link(latest, "Preview") : "");
+  }
+
   function cardTemplate(entry) {
     const p = entry.plugin || {};
     const name = escapeHtml(p.name || entry.repo);
@@ -62,10 +78,6 @@
     const tags = getTags(entry).slice(0, 6).map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join("");
     const downloads = entry.downloads
       ? `<span class="stat-chip" title="${entry.downloads.toLocaleString()} total asset downloads">⬇ ${formatCount(entry.downloads)}</span>`
-      : "";
-    const releaseDate = entry.latest_release && formatDate(entry.latest_release.published_at);
-    const releaseLine = releaseDate
-      ? `<div class="release-line">Latest release ${escapeHtml(entry.latest_release.tag || "")} &middot; ${releaseDate}</div>`
       : "";
 
     let installBlock = "";
@@ -93,7 +105,7 @@
         <div class="author">by ${author}</div>
         <p class="description">${desc}</p>
         <div class="tags">${tags}</div>
-        ${releaseLine}
+        ${releaseLinks(entry)}
         ${installBlock}
         <div class="card-actions">
           <button class="btn primary readme-btn" ${readmeDisabled}>README</button>
@@ -340,7 +352,7 @@
     if (!tagPicker.contains(e.target)) hideTagSuggestions();
   });
 
-  fetch("data/plugins.json?v=3")
+  fetch("data/plugins.json?v=4")
     .then((res) => res.json())
     .then((data) => {
       state.plugins = data;
